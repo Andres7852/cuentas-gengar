@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="es"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#120B1F">
+<title>Cuentas Gengar</title>
+<link rel="stylesheet" href="style.css">
+</head><body>
+<main id="vista"></main>
+<button id="mas" class="mas" aria-label="Agregar movimiento">+</button>
+<nav class="tabs">
+  <button data-t="inicio" class="on">Inicio</button>
+  <button data-t="movs">Movimientos</button>
+  <button data-t="fijos">Fijos y pagos</button>
+</nav>
+<div id="hoja" class="hoja" hidden>
+  <form id="form" class="caja" autocomplete="off">
+    <div class="seg" id="tipo">
+      <label><input type="radio" name="tipo" value="gasto" checked><span>Gasto</span></label>
+      <label><input type="radio" name="tipo" value="ingreso"><span>Ingreso</span></label>
+      <label><input type="radio" name="tipo" value="ahorro"><span>Cajita</span></label>
+    </div>
+    <label>Descripción<input id="desc" placeholder="Salchipapa"></label>
+    <label>Monto (COP)<input id="monto" inputmode="numeric" placeholder="12.000" required></label>
+    <label>Fecha<input id="fecha" type="date" required></label>
+    <div class="acc"><button type="button" id="cancelar" class="sec">Cancelar</button><button class="pri">Guardar</button></div>
+  </form>
+</div>
+<script src="app.js"></script>
+</body></html>
