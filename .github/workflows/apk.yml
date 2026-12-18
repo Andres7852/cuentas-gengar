@@ -30,6 +30,12 @@ jobs:
         continue-on-error: true
         run: npx --yes @capacitor/assets generate --android --iconBackgroundColor '#120B1F' --iconBackgroundColorDark '#120B1F'
 
+      - name: Copiar sonidos e ícono de avisos
+        run: |
+          mkdir -p android/app/src/main/res/raw android/app/src/main/res/drawable
+          cp resources/sounds/*.wav android/app/src/main/res/raw/
+          cp resources/drawable/ic_stat_gengar.png android/app/src/main/res/drawable/
+
       - name: Sincronizar la app
         run: npx cap sync android
 
