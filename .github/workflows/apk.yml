@@ -26,9 +26,8 @@ jobs:
       - name: Crear proyecto Android
         run: npx cap add android
 
-      - name: Generar íconos
-        continue-on-error: true
-        run: npx --yes @capacitor/assets generate --android --iconBackgroundColor '#120B1F' --iconBackgroundColorDark '#120B1F'
+      - name: Copiar íconos
+        run: cp -r resources/android-res/. android/app/src/main/res/
 
       - name: Copiar sonidos e ícono de avisos
         run: |
@@ -38,6 +37,11 @@ jobs:
 
       - name: Sincronizar la app
         run: npx cap sync android
+
+      - name: Usar llave de firma fija
+        run: |
+          mkdir -p ~/.android
+          cp resources/debug.keystore ~/.android/debug.keystore
 
       - name: Compilar APK
         working-directory: android
