@@ -44,3 +44,4 @@ h1{font-size:1.25rem;font-weight:700}
 .sub .on{background:var(--mor);color:#150A26;font-weight:700;border-color:var(--mor)}
 .nota{color:var(--suave);font-size:.9rem;line-height:1.45;margin:6px 0 4px}
 label+label{margin-top:12px}
+.atras{color:var(--mor);font-weight:600;padding:6px 0 12px}

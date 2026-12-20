@@ -1,7 +1,7 @@
 (function () {
   var K = 'cuentas-v1', MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
   var TONOS = { 'default': 'Predeterminado del celular', suave: 'Suave', campana: 'Campana', fantasma: 'Fantasma' };
-  var TITULOS = { inicio: 'Inicio', ahorro: 'Ahorro', pagos: 'Pagos', movs: 'Movimientos', ajustes: 'Ajustes' };
+  var TITULOS = { inicio: 'Inicio', ahorro: 'Ahorro', pagos: 'Pagos', movs: 'Movimientos', ajustes: 'Ajustes', cons: 'Consolidado' };
   var S = cargar(), tab = 'inicio', sub = 'pend', cola = Promise.resolve();
   var $ = function (id) { return document.getElementById(id); };
   var cop = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 });
@@ -27,13 +27,14 @@
     d.avisos = d.avisos !== false; d.tono = TONOS[d.tono] ? d.tono : 'default';
     d.movs = d.movs.filter(function (m) { return m.tipo === 'gasto' || m.tipo === 'ingreso' || m.tipo === 'ahorro'; });
     d.fijos.forEach(function (f) { if (!f.primero) f.primero = primero(f.dia); });
+    d.comps.forEach(function (c) { if (!c.total) c.total = c.monto; c.pagado = c.pagado || 0; });
     return d;
   }
   function guardar() { try { localStorage.setItem(K, JSON.stringify(S)); } catch (e) {} }
   function cambio() { guardar(); pintar(); programar(); }
 
   function calc() {
-    var t = hoy(), M = t.slice(0, 7), r = { ing: 0, gas: 0, caj: 0, cajMes: 0, fijosPend: 0, comp: 0 };
+    var t = hoy(), M = t.slice(0, 7), r = { ing: 0, gas: 0, caj: 0, cajMes: 0, fijosPend: 0, comp: 0, gasFijos: 0 };
     S.movs.forEach(function (m) {
       if (m.tipo === 'ingreso') r.ing += m.monto; else if (m.tipo === 'gasto') r.gas += m.monto;
       else { r.caj += m.monto; if (m.fecha.slice(0, 7) === M) r.cajMes += m.monto; }
@@ -41,7 +42,7 @@
     S.fijos.forEach(function (f) {
       for (var m = f.primero.slice(0, 7); m <= M; m = addM(m, 1)) {
         var c = cobroEn(m, f.dia); if (c < f.primero) continue;
-        if (c <= t) r.gas += f.monto; else r.fijosPend += f.monto;
+        if (c <= t) { r.gas += f.monto; r.gasFijos += f.monto; } else r.fijosPend += f.monto;
       }
     });
     S.comps.forEach(function (c) { r.comp += c.monto; });
@@ -67,12 +68,12 @@
     h += '<div class="hero"><img src="' + img(e[0]) + '" alt="' + e[1] + '"><div><small>En tu Nequi ahora</small><div class="big ' + (r.disp < 0 ? 'neg' : '') + '">' + cop.format(r.disp) + '</div><small>' + e[2] + '</small></div></div>';
     h += '<div class="fila"><span class="suave">Fijos que faltan este mes</span><span>' + cop.format(r.fijosPend) + '</span></div>';
     h += '<div class="fila"><span class="suave">Pagos pendientes</span><span>' + cop.format(r.comp) + '</span></div>';
-    h += '<div class="fila"><b>Te queda limpio</b><b class="' + (r.limpio < 0 ? 'neg' : 'pos') + '">' + cop.format(r.limpio) + '</b></div>';
+    h += '<div class="fila"><b>Te queda limpio</b><b class="' + (r.limpio > 0 ? 'pos' : '') + '">' + cop.format(Math.max(0, r.limpio)) + '</b></div>';
     return h;
   }
   function cajita(r) {
-    var h = '<div class="cobro"><span class="suave">Cajita de RappiPay</span>';
-    if (r.limpio <= 0) h += '<b>' + (r.limpio < 0 ? 'Te faltan ' + cop.format(-r.limpio) + ' para cubrir tus pagos' : 'Aún no hay plata limpia para ahorrar') + '</b>';
+    var h = '<div class="cobro"><span class="suave">Ahorros</span>';
+    if (r.limpio <= 0) h += '<b>Aún no hay plata limpia para ahorrar</b>';
     else if (!r.sug) h += '<b>Ya apartaste lo sugerido este mes</b><span class="suave">Te quedan ' + cop.format(r.limpio) + ' para gastar.</span>';
     else h += '<b>Ahorra ' + cop.format(r.sug) + '</b><span class="suave">Es el ' + S.pct + ' % de lo que te queda limpio. Te quedan ' + cop.format(r.limpio - r.sug) + ' para gastar.</span><div class="btns"><button class="pri" id="cajita">Ya lo pasé a la cajita</button></div>';
     return h + '<p class="suave" style="margin-top:10px">Llevas ahorrado: ' + cop.format(r.caj) + '</p></div>';
@@ -93,27 +94,23 @@
   function pagos() {
     var h = '<div class="sub"><button data-sub="pend" class="' + (sub === 'pend' ? 'on' : '') + '">Pendientes</button><button data-sub="fijos" class="' + (sub === 'fijos' ? 'on' : '') + '">Fijos mensuales</button></div>';
     if (sub === 'fijos') {
-      h += '<p class="nota">Se descuentan de tu Nequi el día que se cobran, y te aviso un día antes.</p>';
-      if (!S.fijos.length) h += '<p class="vacio">Agrega Spotify, YouTube Premium y lo demás que pagas cada mes.</p>';
+      if (!S.fijos.length) h += '<p class="vacio">Sin gastos fijos. Toca + para agregar Spotify, YouTube Premium y lo demás que pagas cada mes.</p>';
       S.fijos.forEach(function (f) {
         var p = proximo(f), d = dias(p);
         h += '<div class="mov"><div><p>' + esc(f.nombre) + '</p><small class="suave">Próximo cobro: ' + (d === 0 ? 'hoy' : larga(p)) + ' · cada día ' + f.dia + '</small></div><b class="neg">−' + cop.format(f.monto) + '</b><button class="x" data-delf="' + f.id + '" aria-label="Borrar">×</button></div>';
       });
-      h += '<h2>Agregar fijo</h2><div class="grid"><input id="fn" placeholder="Nombre"><input id="fm" inputmode="numeric" placeholder="Monto"><input id="fd" inputmode="numeric" placeholder="Día"></div><button class="pri" id="addf">Agregar fijo</button>';
       return h;
     }
-    h += '<p class="nota">Plata que tienes que pagar una vez. Solo se resta de tu Nequi cuando toques <b>Ya pagué</b>. La fecha es opcional; si la pones, te aviso un día antes.</p>';
-    if (!S.comps.length) h += '<p class="vacio">Sin pagos pendientes.</p>';
+    if (!S.comps.length) h += '<p class="vacio">Sin pagos pendientes. Toca + para agregar uno.</p>';
     S.comps.slice().sort(function (a, b) { return (a.fecha || '9999') < (b.fecha || '9999') ? -1 : 1; }).forEach(function (c) {
       var cuando = 'Sin fecha límite', cl = 'suave';
       if (c.fecha) { var d = dias(c.fecha); cl = d < 0 ? 'neg' : 'suave'; cuando = d < 0 ? 'Venció hace ' + (-d) + (d === -1 ? ' día' : ' días') : d === 0 ? 'Vence hoy' : 'Vence el ' + larga(c.fecha) + ' (en ' + d + (d === 1 ? ' día' : ' días') + ')'; }
-      h += '<div class="cobro"><span class="suave">' + esc(c.nombre) + '</span><b>' + cop.format(c.monto) + '</b><span class="' + cl + '">' + cuando + '</span><div class="btns"><button class="pri" data-pago="' + c.id + '">Ya pagué</button><button class="sec" data-delc="' + c.id + '">Quitar</button></div></div>';
+      h += '<div class="cobro"><span class="suave">' + esc(c.nombre) + '</span><b>' + cop.format(c.monto) + '</b>' + (c.pagado > 0 ? '<span class="suave">Abonado ' + cop.format(c.pagado) + ' de ' + cop.format(c.total) + '</span>' : '') + '<span class="' + cl + '">' + cuando + '</span><div class="btns"><button class="pri" data-pago="' + c.id + '">Ya pagué</button><button class="sec" data-abono="' + c.id + '">Pagar una parte</button><button class="sec" data-delc="' + c.id + '">Quitar</button></div></div>';
     });
-    h += '<h2>Agregar pago pendiente</h2><div class="grid" style="grid-template-columns:1.6fr 1fr"><input id="cn" placeholder="Curso de inglés"><input id="cm" inputmode="numeric" placeholder="Monto"></div><label>Fecha límite (opcional)<input id="cf" type="date"></label><div class="btns"><button class="pri" id="addc">Agregar pago</button></div>';
     return h;
   }
   function ajustes() {
-    var h = '<label class="chk"><input type="checkbox" id="shiny"' + (S.shiny ? ' checked' : '') + '> Versión shiny</label>';
+    var h = '<div class="btns"><button class="pri" id="vcons">Ver consolidado</button></div><label class="chk" style="margin-top:22px"><input type="checkbox" id="shiny"' + (S.shiny ? ' checked' : '') + '> Versión shiny</label>';
     h += '<label class="chk"><input type="checkbox" id="avisos"' + (S.avisos ? ' checked' : '') + '> Avisarme un día antes de cada pago</label>';
     h += '<label>Tono del aviso<select id="tono">' + Object.keys(TONOS).map(function (k) { return '<option value="' + k + '"' + (S.tono === k ? ' selected' : '') + '>' + TONOS[k] + '</option>'; }).join('') + '</select></label>';
     h += '<div class="btns"><button class="sec" id="probar">Probar aviso</button></div>';
@@ -121,11 +118,18 @@
     h += '<h2>Copia de seguridad</h2><p class="nota">Tus datos viven solo en este celular.</p><div class="btns"><button class="sec" id="copiar">Copiar copia</button><button class="sec" id="restaurar">Restaurar copia</button></div>';
     return h;
   }
+  function consolidado() {
+    var r = calc(), f = S.movs.map(function (m) { return m.fecha; }).sort()[0], row = function (a, b, c) { return '<div class="fila"><span class="' + (c ? '' : 'suave') + '">' + a + '</span><' + (c ? 'b' : 'span') + '>' + cop.format(b) + '</' + (c ? 'b' : 'span') + '></div>'; };
+    var h = '<button class="atras" id="atras">‹ Ajustes</button>' + (f ? '<p class="nota" style="margin:0 0 6px">Desde el ' + larga(f) + ' de ' + f.slice(0, 4) + ' hasta hoy</p>' : '');
+    h += row('Has ingresado', r.ing, 1) + '<h2>Lo que has gastado</h2>' + row('Gastos del día a día', r.gas - r.gasFijos) + row('Fijos ya cobrados', r.gasFijos) + row('Total gastado', r.gas, 1);
+    h += '<h2>Lo que has ahorrado</h2>' + row('Total ahorrado', r.caj, 1) + '<h2>Ahora</h2>' + row('En tu Nequi', r.disp, 1) + row('Pagos pendientes', r.comp);
+    return h;
+  }
   function pintar() {
     document.querySelectorAll('.tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.t === tab); });
     $('titulo').textContent = TITULOS[tab];
-    $('mas').hidden = tab === 'pagos' || tab === 'ajustes';
-    var v = { inicio: inicio, ahorro: ahorro, pagos: pagos, movs: movs, ajustes: ajustes }[tab];
+    $('mas').hidden = tab === 'ajustes' || tab === 'cons';
+    var v = { inicio: inicio, ahorro: ahorro, pagos: pagos, movs: movs, ajustes: ajustes, cons: consolidado }[tab];
     $('vista').innerHTML = v();
   }
 
@@ -202,15 +206,10 @@
     else if (d.delc) { if (confirm('¿Quitar este pago pendiente?')) { S.comps = S.comps.filter(function (x) { return x.id !== d.delc; }); cambio(); } }
     else if (d.del) { if (confirm('¿Borrar este movimiento?')) { S.movs = S.movs.filter(function (m) { return m.id !== d.del; }); cambio(); } }
     else if (d.delf) { if (confirm('¿Borrar este gasto fijo?')) { S.fijos = S.fijos.filter(function (f) { return f.id !== d.delf; }); cambio(); } }
-    else if (i === 'cajita') { var r = calc(); if (r.sug > 0) { S.movs.push({ id: id(), tipo: 'ahorro', fecha: hoy(), monto: r.sug, desc: 'Cajita RappiPay' }); cambio(); } }
-    else if (i === 'addf') {
-      var n = $('fn').value.trim(), m = num($('fm').value), dd = Math.min(31, Math.max(1, Math.round(num($('fd').value)) || 1));
-      if (n && m > 0) { S.fijos.push({ id: id(), nombre: n, monto: m, dia: dd, primero: primero(dd) }); cambio(); }
-    }
-    else if (i === 'addc') {
-      var cn = $('cn').value.trim(), cm = num($('cm').value), cf = $('cf').value;
-      if (cn && cm > 0) { S.comps.push({ id: id(), nombre: cn, monto: cm, fecha: cf || '' }); cambio(); }
-    }
+    else if (i === 'cajita') { var r = calc(); if (r.sug > 0) { S.movs.push({ id: id(), tipo: 'ahorro', fecha: hoy(), monto: r.sug, desc: 'Ahorro' }); cambio(); } }
+    else if (d.abono) { var c1 = S.comps.filter(function (x) { return x.id === d.abono; })[0]; if (c1) abrir2('abono', c1); }
+    else if (i === 'vcons') { tab = 'cons'; pintar(); window.scrollTo(0, 0); }
+    else if (i === 'atras') { tab = 'ajustes'; pintar(); window.scrollTo(0, 0); }
     else if (i === 'probar') probar();
     else if (i === 'copiar') { var j = JSON.stringify(S); (navigator.clipboard ? navigator.clipboard.writeText(j) : Promise.reject()).then(function () { alert('Copia lista. Pégala en una nota o en un chat contigo mismo.'); }, function () { prompt('Copia este texto:', j); }); }
     else if (i === 'restaurar') { var t = prompt('Pega aquí tu copia de seguridad:'); if (t) { try { var o = JSON.parse(t); if (!o.movs || !o.fijos) throw 0; localStorage.setItem(K, t); S = cargar(); cambio(); } catch (x) { alert('Ese texto no es una copia válida.'); } } }
@@ -224,8 +223,32 @@
   });
 
   var hoja = $('hoja'), form = $('form');
-  function ajustar() { var t = form.tipo.value; $('desc').placeholder = t === 'gasto' ? 'Salchipapa' : t === 'ahorro' ? 'Cajita RappiPay' : 'Llegó plata a la Nequi'; }
-  $('mas').onclick = function () { form.reset(); $('fecha').value = hoy(); ajustar(); hoja.hidden = false; };
+  function ajustar() { var t = form.tipo.value; $('desc').placeholder = t === 'gasto' ? 'Salchipapa' : t === 'ahorro' ? 'Ahorro' : 'Llegó plata a la Nequi'; }
+  $('mas').onclick = function () { if (tab === 'pagos') { abrir2(sub === 'fijos' ? 'fijo' : 'comp'); return; } form.reset(); $('fecha').value = hoy(); ajustar(); hoja.hidden = false; };
+  var hoja2 = $('hoja2'), m2 = null;
+  function abrir2(modo, c) {
+    m2 = { modo: modo, id: c && c.id };
+    var f = function (l, i, x) { return '<label>' + l + '<input id="' + i + '" ' + x + '></label>'; };
+    if (modo === 'comp') { $('h2t').textContent = 'Nuevo pago pendiente'; $('h2c').innerHTML = f('Nombre', 'x1', 'placeholder="Curso de inglés"') + f('Monto (COP)', 'x2', 'inputmode="numeric" placeholder="600.000"') + f('Fecha límite (opcional)', 'x3', 'type="date"'); }
+    else if (modo === 'fijo') { $('h2t').textContent = 'Nuevo gasto fijo'; $('h2c').innerHTML = f('Nombre', 'x1', 'placeholder="Spotify"') + f('Monto (COP)', 'x2', 'inputmode="numeric" placeholder="10.000"') + f('Día del mes en que se cobra', 'x3', 'inputmode="numeric" placeholder="25"'); }
+    else { $('h2t').textContent = 'Pagar una parte de ' + c.nombre; $('h2c').innerHTML = '<p class="nota" style="margin:0">Debes ' + cop.format(c.monto) + '.</p>' + f('Monto a pagar ahora (COP)', 'x2', 'inputmode="numeric" placeholder="100.000"'); }
+    hoja2.hidden = false;
+  }
+  $('cancel2').onclick = function () { hoja2.hidden = true; };
+  $('form2').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var monto = num($('x2').value); if (monto <= 0) return;
+    if (m2.modo === 'comp') { var n = $('x1').value.trim(); if (!n) return; S.comps.push({ id: id(), nombre: n, monto: monto, total: monto, pagado: 0, fecha: $('x3').value || '' }); }
+    else if (m2.modo === 'fijo') { var n2 = $('x1').value.trim(); if (!n2) return; var dd = Math.min(31, Math.max(1, Math.round(num($('x3').value)) || 1)); S.fijos.push({ id: id(), nombre: n2, monto: monto, dia: dd, primero: primero(dd) }); }
+    else {
+      var c = S.comps.filter(function (x) { return x.id === m2.id; })[0]; if (!c) return;
+      var ab = Math.min(monto, c.monto);
+      S.movs.push({ id: id(), tipo: 'gasto', fecha: hoy(), monto: ab, desc: (ab >= c.monto ? '' : 'Abono: ') + c.nombre });
+      c.monto -= ab; c.pagado += ab;
+      if (c.monto <= 0) S.comps = S.comps.filter(function (x) { return x !== c; });
+    }
+    hoja2.hidden = true; cambio();
+  });
   $('cancelar').onclick = function () { hoja.hidden = true; };
   $('tipo').addEventListener('change', ajustar);
   form.addEventListener('submit', function (e) {
