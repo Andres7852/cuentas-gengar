@@ -93,7 +93,7 @@
     r.disp = r.ing - r.gas - r.caj;
     r.apart = r.fijosPend + r.comp;
     r.limpio = r.disp - r.apart;
-    var s = r.limpio > 0 ? (r.limpio + r.cajMes) * S.pct / 100 - r.cajMes : 0;
+    var s = r.limpio > 0 ? r.limpio * S.pct / 100 : 0;
     r.sug = s >= 100 ? (Math.round(s / 1000) * 1000 || Math.round(s / 100) * 100) : 0;
     r.ratio = r.disp > 0 ? r.apart / r.disp : 9;
     return r;
@@ -174,11 +174,21 @@
     return h;
   }
   function cajita(r) {
-    var h = '<div class="cobro"><span class="suave">Ahorros</span>';
-    if (r.limpio <= 0) h += '<b>Aún no hay plata limpia para ahorrar</b>';
-    else if (!r.sug) h += '<b>Ya apartaste lo sugerido este mes</b><span class="suave">Te quedan ' + cop.format(r.limpio) + ' para gastar.</span>';
-    else h += '<b>Ahorra ' + cop.format(r.sug) + '</b><span class="suave">Es el ' + S.pct + ' % de lo que te queda limpio. Te quedan ' + cop.format(r.limpio - r.sug) + ' para gastar.</span><div class="btns"><button class="pri" id="cajita">Ya lo pasé a la cajita</button></div>';
-    h += '<p class="suave" style="margin-top:10px">Llevas ahorrado: <strong style="color:var(--texto)">' + cop.format(r.caj) + '</strong></p>';
+    var h = '<div class="cobro"><span class="suave">Ahorro recomendado</span>';
+    if (r.limpio <= 0) {
+      h += '<b>Aún no hay plata libre para ahorrar</b>';
+      h += '<span class="suave">Tu saldo en Nequi (' + cop.format(r.disp) + ') no alcanza a cubrir tus apartados (' + cop.format(r.apart) + ').</span>';
+    } else if (r.sug > 0) {
+      h += '<b>Puedes ahorrar ' + cop.format(r.sug) + '</b>';
+      h += '<span class="suave">Es el ' + S.pct + ' % de tus ' + cop.format(r.limpio) + ' libres. Te quedarían ' + cop.format(r.limpio - r.sug) + ' para gastar.</span>';
+      h += '<div class="btns" style="margin-top:12px"><button class="pri" id="cajita">Pasar ' + cop.format(r.sug) + '</button><button class="sec" id="caj-otro">Otro monto</button></div>';
+    } else {
+      h += '<b>Tienes ' + cop.format(r.limpio) + ' libres</b>';
+      h += '<span class="suave">Es un monto pequeño para el ' + S.pct + ' %, pero puedes ahorrar lo que quieras.</span>';
+      h += '<div class="btns" style="margin-top:12px"><button class="pri" id="caj-otro">Ahorrar un monto</button></div>';
+    }
+    h += '<div class="fila" style="margin-top:14px"><span class="suave">Llevas ahorrado en la cajita</span><b>' + cop.format(r.caj) + '</b></div>';
+    h += '<div class="fila"><span class="suave">Ahorrado este mes</span><span>' + cop.format(r.cajMes) + '</span></div>';
     if (S.metaAhorro > 0) {
       var pm = Math.min(100, Math.round((r.caj / S.metaAhorro) * 100));
       h += '<div class="pbar" style="margin-top:10px"><div class="pfill ok" style="width:' + pm + '%"></div></div><small class="suave">Meta: ' + cop.format(S.metaAhorro) + ' (' + pm + '%)</small>';
@@ -383,7 +393,8 @@
     else if (d.ec) { var c2 = S.comps.filter(function (x) { return x.id === d.ec; })[0]; if (c2) abrir2('comp', c2); }
     else if (em) { var mv = S.movs.filter(function (m) { return m.id === em.dataset.em; })[0]; if (mv) abrirMov(mv); }
     else if (ef) { var fx = S.fijos.filter(function (f) { return f.id === ef.dataset.ef; })[0]; if (fx) abrir2('fijo', fx); }
-    else if (i === 'cajita') { var r = calc(); if (r.sug > 0) { S.movs.push({ id: id(), tipo: 'ahorro', fecha: hoy(), monto: r.sug, desc: 'Ahorro' }); cambio(); } }
+    else if (i === 'cajita') { var r = calc(); if (r.sug > 0) { S.movs.push({ id: id(), tipo: 'ahorro', fecha: hoy(), monto: r.sug, desc: 'Ahorro' }); cambio(); aviso('Pasado a la cajita'); } }
+    else if (i === 'caj-otro') { form.reset(); editMovId = null; form.tipo.value = 'ahorro'; $('fecha').value = hoy(); ajustar(); hoja.hidden = false; }
     else if (d.abono) { var c1 = S.comps.filter(function (x) { return x.id === d.abono; })[0]; if (c1) abrir2('abono', c1); }
     else if (i === 'vcons') { tab = 'cons'; pintar(); window.scrollTo(0, 0); }
     else if (i === 'atras') { tab = 'ajustes'; pintar(); window.scrollTo(0, 0); }
