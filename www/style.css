@@ -45,3 +45,9 @@ h1{font-size:1.25rem;font-weight:700}
 .nota{color:var(--suave);font-size:.9rem;line-height:1.45;margin:6px 0 4px}
 label+label{margin-top:12px}
 .atras{color:var(--mor);font-weight:600;padding:6px 0 12px}
+.nav{display:flex;align-items:center;justify-content:space-between;margin:4px 0 10px}
+.nav button{font-size:1.6rem;padding:4px 16px;color:var(--suave)}
+.nav b{text-transform:capitalize}
+.filtro{margin-bottom:10px}
+.toast{position:fixed;left:16px;right:92px;bottom:calc(78px + env(safe-area-inset-bottom));background:var(--panel);border:1px solid var(--linea);border-radius:14px;padding:6px 6px 6px 14px;display:flex;justify-content:space-between;align-items:center;gap:8px;z-index:4;box-shadow:0 6px 18px #0008}
+.toast button{color:var(--mor);font-weight:700;padding:10px 12px}
