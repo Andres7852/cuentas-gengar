@@ -33,7 +33,7 @@
   function dias(f) { var a = f.split('-'), h = hoy().split('-'); return Math.round((new Date(+a[0], a[1] - 1, +a[2]) - new Date(+h[0], h[1] - 1, +h[2])) / 864e5); }
   function larga(f) { return +f.slice(8) + ' de ' + MESES[+f.slice(5, 7) - 1]; }
   function num(t) { var v = parseFloat(String(t).replace(/\./g, '').replace(',', '.')); return isNaN(v) ? 0 : v; }
-  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function id() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
   function catInfo(tipo, cid) {
     if (tipo === 'ahorro') return { id: 'ahorro', n: 'Cajita', i: '🐷', c: '#A36BFF' };
@@ -44,7 +44,7 @@
   function sincronizarFijos(d) {
     var t = hoy(), M = t.slice(0, 7), cambioF = false;
     d.fijos.forEach(function (f) {
-      if (!f.primero) { f.primero = primero(f.dia); cambioF = true; }
+      if (!f.primero || !/^\d{4}-\d{2}-\d{2}$/.test(f.primero)) { f.primero = primero(f.dia); cambioF = true; }
       for (var m = f.primero.slice(0, 7); m <= M; m = addM(m, 1)) {
         var c = cobroEn(m, f.dia);
         if (c < f.primero) continue;
@@ -95,11 +95,11 @@
     r.limpio = r.disp - r.apart;
     var s = r.limpio > 0 ? r.limpio * S.pct / 100 : 0;
     r.sug = s >= 100 ? (Math.round(s / 1000) * 1000 || Math.round(s / 100) * 100) : 0;
-    r.ratio = r.disp > 0 ? r.apart / r.disp : 9;
+    r.ratio = r.apart === 0 ? (r.disp < 0 ? 9 : 0) : (r.disp > 0 ? r.apart / r.disp : 9);
     return r;
   }
   function etapa(r) {
-    return r.ratio < .5 ? [10038, 'Mega Gengar', 'Más de la mitad de tu plata está libre.']
+    return r.ratio < .5 ? [10038, 'Mega Gengar', r.apart === 0 && r.disp === 0 ? 'Sin movimientos todavía. Toca + para empezar.' : 'Más de la mitad de tu plata está libre.']
       : r.ratio < .75 ? [94, 'Gengar', 'Tienes margen después de apartar tus pagos.']
       : r.ratio < 1 ? [93, 'Haunter', 'Casi toda tu plata ya está apartada para pagos.']
       : [92, 'Gastly', 'No alcanza para todo lo que tienes apartado.'];
