@@ -256,10 +256,15 @@
   }
   function consolidado() {
     var r = calc(), f = S.movs.map(function (m) { return m.fecha; }).sort()[0], row = function (a, b, c) { return '<div class="fila"><span class="' + (c ? '' : 'suave') + '">' + a + '</span><' + (c ? 'b' : 'span') + '>' + cop.format(b) + '</' + (c ? 'b' : 'span') + '></div>'; };
+    var dNow = new Date(), diaMes = Math.max(1, dNow.getDate()), diasMes = new Date(dNow.getFullYear(), dNow.getMonth() + 1, 0).getDate();
+    var proyGas = Math.round((r.gasMes / diaMes) * diasMes);
+    var tasaAhorro = r.ingMes > 0 ? Math.round(((r.cajMes) / r.ingMes) * 100) : 0;
     var h = '<button class="atras" id="atras">‹ Ajustes</button>' + (f ? '<p class="nota" style="margin:0 0 6px">Desde el ' + larga(f) + ' de ' + f.slice(0, 4) + ' hasta hoy</p>' : '');
+    h += '<div class="kpis" style="margin-bottom:10px"><div class="kpi"><small>Tasa ahorro mes</small><b class="' + (tasaAhorro >= S.pct ? 'pos' : '') + '">' + tasaAhorro + '%</b></div><div class="kpi"><small>Proyección gasto</small><b class="' + (S.presup > 0 && proyGas > S.presup ? 'neg' : '') + '">' + cop.format(proyGas) + '</b></div></div>';
     h += barras6Meses() + donutGastos(hoy().slice(0, 7));
     h += '<h2>Totales históricos</h2>' + row('Has ingresado', r.ing, 1) + row('Gastos del día a día', r.gas - r.gasFijos) + row('Fijos ya cobrados', r.gasFijos) + row('Total gastado', r.gas, 1);
     h += row('Total ahorrado', r.caj, 1) + row('En tu Nequi', r.disp, 1) + row('Pagos pendientes', r.comp);
+    h += '<div class="btns" style="margin-top:16px"><button class="sec" id="exp-csv">Exportar movimientos (.csv)</button></div>';
     return h;
   }
   function pintar() {
@@ -399,6 +404,17 @@
     else if (i === 'vcons') { tab = 'cons'; pintar(); window.scrollTo(0, 0); }
     else if (i === 'atras') { tab = 'ajustes'; pintar(); window.scrollTo(0, 0); }
     else if (i === 'probar') probar();
+    else if (i === 'exp-csv') {
+      var rows = [['Fecha', 'Tipo', 'Categoria', 'Descripcion', 'Monto']];
+      ordenados().forEach(function (m) {
+        var ci = catInfo(m.tipo, m.cat);
+        rows.push([m.fecha, m.tipo, ci.n, '"' + String(m.desc || '').replace(/"/g, '""') + '"', m.monto]);
+      });
+      var blobCsv = new Blob(['\uFEFF' + rows.map(function (r) { return r.join(','); }).join('\n')], { type: 'text/csv;charset=utf-8' });
+      var aCsv = document.createElement('a'); aCsv.href = URL.createObjectURL(blobCsv); aCsv.download = 'cuentas-gengar-' + hoy() + '.csv'; aCsv.click();
+      setTimeout(function () { URL.revokeObjectURL(aCsv.href); }, 1000);
+      aviso('CSV exportado');
+    }
     else if (i === 'descargar') {
       var blob = new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' });
       var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'cuentas-gengar-' + hoy() + '.json'; a.click();
