@@ -10,6 +10,7 @@
     { id: 'compras', n: 'Compras', i: '🛍️', c: '#F06292' },
     { id: 'salud', n: 'Salud', i: '💊', c: '#5FD39A' },
     { id: 'educacion', n: 'Estudio', i: '📚', c: '#6FA8FF' },
+    { id: 'apuestas', n: 'Apuestas', i: '🎲', c: '#FF5C5C' },
     { id: 'otros', n: 'Otros', i: '📦', c: '#A899CB' }
   ];
   var CATS_I = [
