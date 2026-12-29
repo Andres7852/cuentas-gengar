@@ -44,9 +44,13 @@
 
   function sincronizarFijos(d) {
     var t = hoy(), M = t.slice(0, 7), cambioF = false;
+    var minM = addM(M, -12);
     d.fijos.forEach(function (f) {
-      if (!f.primero || !/^\d{4}-\d{2}-\d{2}$/.test(f.primero)) { f.primero = primero(f.dia); cambioF = true; }
-      for (var m = f.primero.slice(0, 7); m <= M; m = addM(m, 1)) {
+      var dia = Math.max(1, Math.min(31, Math.round(+f.dia) || 1));
+      if (f.dia !== dia) { f.dia = dia; cambioF = true; }
+      if (!f.primero || !/^\d{4}-\d{2}-\d{2}$/.test(f.primero) || f.primero.slice(0, 7) < minM) { f.primero = primero(f.dia); cambioF = true; }
+      var guard = 0;
+      for (var m = f.primero.slice(0, 7); m <= M && guard < 24; m = addM(m, 1), guard++) {
         var c = cobroEn(m, f.dia);
         if (c < f.primero) continue;
         if (c <= t) {
@@ -75,7 +79,12 @@
     sincronizarFijos(d);
     return d;
   }
-  function guardar() { try { localStorage.setItem(K, JSON.stringify(S)); } catch (e) {} }
+  function guardar() { try { localStorage.setItem(K, JSON.stringify(S)); } catch (e) { aviso('No se pudo guardar (almacenamiento lleno).'); } }
+  function csvCell(v) {
+    var s = String(v == null ? '' : v);
+    if (/^\s*[=+\-@\t\r]/.test(s)) s = "'" + s;
+    return '"' + s.replace(/"/g, '""') + '"';
+  }
   function cambio() { guardar(); pintar(); programar(); }
 
   function calc() {
@@ -406,10 +415,10 @@
     else if (i === 'atras') { tab = 'ajustes'; pintar(); window.scrollTo(0, 0); }
     else if (i === 'probar') probar();
     else if (i === 'exp-csv') {
-      var rows = [['Fecha', 'Tipo', 'Categoria', 'Descripcion', 'Monto']];
+      var rows = [['Fecha', 'Tipo', 'Categoria', 'Descripcion', 'Monto'].map(csvCell)];
       ordenados().forEach(function (m) {
         var ci = catInfo(m.tipo, m.cat);
-        rows.push([m.fecha, m.tipo, ci.n, '"' + String(m.desc || '').replace(/"/g, '""') + '"', m.monto]);
+        rows.push([m.fecha, m.tipo, ci.n, m.desc || '', m.monto].map(csvCell));
       });
       var blobCsv = new Blob(['\uFEFF' + rows.map(function (r) { return r.join(','); }).join('\n')], { type: 'text/csv;charset=utf-8' });
       var aCsv = document.createElement('a'); aCsv.href = URL.createObjectURL(blobCsv); aCsv.download = 'cuentas-gengar-' + hoy() + '.csv'; aCsv.click();
@@ -545,6 +554,7 @@
     }
     hoja.hidden = true; cambio();
   });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { $('hoja').hidden = true; $('hoja2').hidden = true; } });
   document.addEventListener('visibilitychange', function () {
     if (!document.hidden) {
       if (sincronizarFijos(S)) guardar();

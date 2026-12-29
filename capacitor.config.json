@@ -2,8 +2,5 @@
   "appId": "com.andres.cuentasgengar",
   "appName": "Cuentas Gengar",
   "webDir": "www",
-  "backgroundColor": "#0D0817",
-  "plugins": {
-    "CapacitorHttp": { "enabled": true }
-  }
+  "backgroundColor": "#0D0817"
 }
